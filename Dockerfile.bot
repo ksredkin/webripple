@@ -1,0 +1,14 @@
+FROM python:3.15.2
+
+WORKDIR /app
+
+COPY ./poetry.toml ./pyproject.toml ./poetry.lock /app/
+
+RUN pip install poetry
+RUN poetry install
+
+COPY ./src/bot /app/src/bot
+COPY ./src/common /app/src/common
+COPY ./src/backend /app/src/backend
+
+CMD ["poetry", "run", "python3", "-m", "src.bot"]

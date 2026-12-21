@@ -1,0 +1,191 @@
+services:
+  postgres:
+    container_name: postgres
+    image: postgres:19.0
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME}
+      POSTGRES_USER: ${DATABASE_USER}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USER} -d ${DATABASE_NAME}"]
+      interval: 3s
+      timeout: 3s
+      retries: 5
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    networks:
+      - web-ripple-net
+
+  redis:
+    container_name: redis
+    image: redis:latest
+    restart: unless-stopped
+    command: redis-server --port ${REDIS_PORT}
+    healthcheck:
+      test: ["CMD", "redis-cli", "-p", "${REDIS_PORT:-6379}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - redis-data:/data
+    networks:
+      - web-ripple-net
+
+  bot:
+    container_name: bot
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: ./Dockerfile.bot
+    environment:
+      MAX_TOKEN: ${MAX_TOKEN}
+      REDIS_HOST: redis
+      REDIS_PORT: ${REDIS_PORT}
+      DB_NAME: ${DATABASE_NAME}
+      DB_USER: ${DATABASE_USER}
+      DB_PASSWORD: ${DATABASE_PASSWORD}
+      DB_HOST: postgres
+      DB_PORT: ${DATABASE_PORT}
+    depends_on:
+      backend:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    networks:
+      - web-ripple-net
+
+  backend:
+    container_name: backend
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: ./Dockerfile.backend
+    environment:
+      API_PORT: ${API_PORT}
+      MAX_TOKEN: ${MAX_TOKEN}
+      DB_NAME: ${DATABASE_NAME}
+      DB_USER: ${DATABASE_USER}
+      DB_PASSWORD: ${DATABASE_PASSWORD}
+      DB_HOST: postgres
+      DB_PORT: ${DATABASE_PORT}
+      REDIS_HOST: redis
+      REDIS_PORT: ${REDIS_PORT}
+    ports:
+      - ${API_PORT}:${API_PORT}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      postgres-migrations:
+        condition: service_completed_successfully
+    networks:
+      - web-ripple-net
+
+  postgres-migrations:
+    container_name: postgres-migrations
+    build: 
+      context: .
+      dockerfile: ./Dockerfile.migrations
+    environment:
+      DB_NAME: ${DATABASE_NAME}
+      DB_USER: ${DATABASE_USER}
+      DB_PASSWORD: ${DATABASE_PASSWORD}
+      DB_HOST: postgres
+      DB_PORT: ${DATABASE_PORT}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./alembic/versions:/app/alembic/versions:z
+    networks:
+      - web-ripple-net
+
+  worker:
+    build: 
+      context: .
+      dockerfile: Dockerfile.taskiq
+    restart: unless-stopped
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: ${REDIS_PORT}
+      DB_NAME: ${DATABASE_NAME}
+      DB_USER: ${DATABASE_USER}
+      DB_PASSWORD: ${DATABASE_PASSWORD}
+      DB_HOST: postgres
+      DB_PORT: ${DATABASE_PORT}
+    command:
+      - poetry
+      - run
+      - taskiq
+      - worker
+      - --workers
+      - "1"
+      - --max-async-tasks
+      - "1"
+      - src.worker.broker:broker
+      - src.worker.tasks
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      postgres-migrations:
+        condition: service_completed_successfully
+    networks:
+      - web-ripple-net
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile.taskiq
+    restart: unless-stopped
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: ${REDIS_PORT}
+      DB_NAME: ${DATABASE_NAME}
+      DB_USER: ${DATABASE_USER}
+      DB_PASSWORD: ${DATABASE_PASSWORD}
+      DB_HOST: postgres
+      DB_PORT: ${DATABASE_PORT}
+    command:
+      - poetry
+      - run
+      - taskiq
+      - scheduler
+      - src.worker.broker:scheduler
+      - src.worker.tasks
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres-migrations:
+        condition: service_completed_successfully
+    networks:
+      - web-ripple-net
+
+  frontend:
+    container_name: frontend
+    build: 
+      context: .
+      dockerfile: Dockerfile.frontend
+    environment:
+      API_HOST: backend
+      API_PORT: ${API_PORT}
+    depends_on:
+      backend:
+        condition: service_started
+    ports:
+      - 5173:5173
+    networks:
+      - web-ripple-net
+
+volumes:
+  postgres-data:
+    name: postgres-data
+  redis-data:
+    name: redis-data
+
+networks:
+  web-ripple-net:
+    driver: bridge

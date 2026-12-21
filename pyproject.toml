@@ -1,0 +1,63 @@
+[project]
+name = "web-ripple"
+version = "0.1.0"
+description = ""
+authors = [
+    {name = "ksredkin",email = "ksredkin0968@gmail.com"}
+]
+requires-python = "==3.15.2"
+dependencies = [
+    "maxapi (>=1.2.5,<2.0.0)",
+    "pydantic-settings (>=2.16.4,<3.0.0)",
+    "fastapi (>=0.168.1,<0.169.0)",
+    "uvicorn (>=0.57.0,<0.58.0)",
+    "sqlalchemy[asyncio] (>=2.1.10,<3.0.0)",
+    "alembic (>=1.20.1,<2.0.0)",
+    "asyncpg (>=0.32.0,<0.33.0)",
+    "psycopg2 (>=2.9.13,<3.0.0)",
+    "taskiq (>=0.13.0,<0.14.0)",
+    "taskiq-redis (>=1.2.4,<2.0.0)",
+    "redis (>=8.2.1,<9.0.0)",
+    "httpx (>=0.29.0,<0.30.0)",
+]
+
+[tool.poetry]
+package-mode = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+
+[tool.ruff]
+line-length = 88
+target-version = "py315"
+exclude = ["venv", "versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = 3.15
+ignore_missing_imports = true
+disallow_untyped_defs = true
+strict = true
+
+[tool.ruff.format]
+quote-style = "double"
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[dependency-groups]
+dev = [
+    "ruff (>=0.17.7,<0.18.0)",
+    "mypy (>=2.4.1,<3.0.0)",
+    "pytest[asyncio] (>=9.2.0,<10.0.0)",
+    "testcontainers (>=4.15.0,<5.0.0)",
+    "pytest-asyncio (>=1.5.0,<2.0.0)",
+    "httpx2 (>=2.18.1,<3.0.0)",
+    "pytest-coverage (>=0.0,<0.1)"
+]

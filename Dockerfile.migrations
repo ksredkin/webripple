@@ -1,0 +1,15 @@
+FROM python:3.15.2
+
+WORKDIR /app
+
+RUN pip install poetry
+
+COPY ./poetry.toml ./pyproject.toml ./poetry.lock ./alembic.ini /app/
+COPY ./alembic /app/alembic
+COPY ./src/common/db /app/src/common/db
+COPY ./src/common/core /app/src/common/core
+COPY ./src/common/enums.py /app/src/common/enums.py
+
+RUN poetry install
+
+CMD ["poetry", "run", "alembic", "upgrade", "head"]
