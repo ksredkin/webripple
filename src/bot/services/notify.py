@@ -27,9 +27,12 @@ class NotifyService:
 
 🔔 Обнаружено изменение!
 
-**Монитор:** {outbox.payload.get("name", "Ошибка")}"""
+**Монитор:** `{outbox.payload.get("name", "Ошибка")}`
+**Сайт:** {outbox.payload.get("source_url", "Ошибка")}"""
 
-                        await self.bot.send_message(user_id=user.max_id, text=text)
+                        await self.bot.send_message(
+                            user_id=user.max_id, text=text, disable_link_preview=True
+                        )
                         await outbox_repository.update(
                             outbox.id, new_status=OutboxStatus.SENT
                         )

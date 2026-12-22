@@ -1,0 +1,54 @@
+.confirmation-menu-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background-color: rgb(0 0 0 / 65%);
+}
+
+.confirmation-menu {
+    width: min(100%, 480px);
+    padding: 24px;
+    border-radius: var(--surface-radius);
+    box-shadow: 0 12px 40px rgb(0 0 0 / 35%);
+}
+
+.confirmation-menu-content {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.confirmation-menu-description {
+    color: var(--text-secondary);
+}
+
+.confirmation-menu-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.confirmation-menu-button {
+    flex: 1;
+}
+
+.confirmation-menu-button--primary {
+    background-color: var(--accent);
+}
+
+.confirmation-menu-button--danger {
+    background-color: var(--danger-surface);
+}
+
+.confirmation-menu-button--secondary {
+    background-color: var(--spacerseparator);
+}
+
+.confirmation-menu-button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}

@@ -60,7 +60,7 @@ const MonitorCreatePanel = ({setActivePanel, initData, syncMonitors}: {setActive
             </div>
         </div>
         <div className="panel-bottom">
-            <button className="primary-button" onClick={createMonitor}>Создать монитор</button>
+            <button className={`${(sourceUrl.includes("https://") && sourceUrl.includes(".")) ? "primary-button": "primary-button-disabled"}`} onClick={() => {if ((sourceUrl.includes("https://") && sourceUrl.includes("."))) {createMonitor()}}}>Создать монитор</button>
         </div>
     </div>
 }

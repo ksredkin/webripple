@@ -102,5 +102,5 @@ async def process_monitors() -> None:
                     user_id=monitor.user_id,
                     observation_id=observation.id,
                     event_type="html_changed",
-                    payload={"name": monitor.name},
+                    payload={"name": monitor.name, "source_url": monitor.source_url},
                 )

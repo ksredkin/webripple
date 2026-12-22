@@ -22,14 +22,14 @@ const formatInterval = (totalSeconds: number): string => {
   return parts.length > 0 ? `Каждые ${parts.join(" ")}` : "Не задано"
 }
 
-const MonitorsPanel = ({setActivePanel, monitors}: {setActivePanel: React.Dispatch<React.SetStateAction<number>>, monitors: any}) => {
+const MonitorsPanel = ({setActivePanel, monitors, setCurrentMonitor}: {setActivePanel: React.Dispatch<React.SetStateAction<number>>, monitors: any, setCurrentMonitor: React.Dispatch<React.SetStateAction<number | null>>}) => {
     return <div className="panel">
         <div className="panel-header">
             <h2>Ваши мониторы</h2>
-            <button onClick={() => setActivePanel(3)}>+ Добавить</button>
+            <button className="left-margin" onClick={() => setActivePanel(3)}>+ Добавить</button>
         </div>
         {monitors.length === 0 ? <p>Мониторов пока нет</p> : monitors.map((monitor: any) => {
-        return <div key={monitor.id} className="monitor-card">
+        return <div key={monitor.id} className="monitor-card" onClick={() => {setActivePanel(4); setCurrentMonitor(monitor.id)}}>
             <Monitor />
             <div className="monitor-card-left">
                 <h4>{monitor.name}</h4>

@@ -117,6 +117,7 @@ class MonitorRepository:
         result = await self.session.execute(
             delete(Monitor)
             .where(Monitor.id == monitor_id, Monitor.user_id == user_id)
+            .options(selectinload(Monitor.rules))
             .returning(Monitor)
         )
         return result.scalar_one_or_none()

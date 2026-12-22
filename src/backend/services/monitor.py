@@ -7,6 +7,9 @@ from src.backend.schemas.monitor import MonitorCreate
 from src.common.core.exceptions import MonitorNotFoundError
 from src.common.db.models import Monitor
 from src.common.enums import ProviderType
+from src.common.utils.logger import Logger
+
+logger = Logger(__name__)
 
 
 class MonitorService:
@@ -65,6 +68,8 @@ class MonitorService:
         monitor = await self.monitor_repository.delete(user_id, monitor_id)
 
         if not monitor:
+            logger.info(f"Монитор с id {monitor_id} пользователя {user_id} не найден")
             raise MonitorNotFoundError("Монитор не найден.")
 
+        logger.info(f"Монитор с id {monitor_id} пользователя {user_id} успешно удалён")
         return monitor
