@@ -5,68 +5,25 @@ from dotenv import load_dotenv
 env_path = Path(__file__).resolve().parent.parent / ".env"
 load_dotenv(dotenv_path=env_path)
 
-import os
+import os  # noqa: E402
 
 os.environ["DB_PORT"] = "5432"
 
-from collections.abc import AsyncGenerator, Generator
-from datetime import datetime
-from typing import Any
+from datetime import datetime, timedelta, timezone  # noqa: E402
+from typing import Any  # noqa: E402
 
-import pytest
-import pytest_asyncio
-from sqlalchemy import insert, inspect, select
-from sqlalchemy.ext.asyncio import (
-    AsyncEngine,
+from sqlalchemy import insert, inspect, select  # noqa: E402
+from sqlalchemy.ext.asyncio import (  # noqa: E402
     AsyncSession,
     async_sessionmaker,
-    create_async_engine,
 )
-from sqlalchemy.pool import NullPool
-from testcontainers.community.postgres import PostgresContainer
 
-from src.backend.repositories.monitor import MonitorRepository
-from src.backend.repositories.rule import RuleRepository
-from src.backend.schemas.monitor import MonitorResponse
-from src.backend.schemas.rule import RuleCreate
-from src.common.db.models import Base, Monitor, User
-from src.common.enums import ProviderType, RuleType
-
-
-@pytest.fixture(scope="session")
-def postgres_url() -> Generator[str, None, None]:
-    with PostgresContainer("postgres:19.0", driver="asyncpg") as postgres:
-        yield postgres.get_connection_url()
-
-
-@pytest_asyncio.fixture(scope="session")
-async def async_engine(postgres_url: str) -> AsyncGenerator[AsyncEngine, None]:
-    engine = create_async_engine(postgres_url, poolclass=NullPool)
-
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-
-    yield engine
-
-    await engine.dispose()
-
-
-@pytest_asyncio.fixture
-async def db_session(
-    async_engine: AsyncEngine,
-) -> AsyncGenerator[async_sessionmaker[AsyncSession], None]:
-    async with async_engine.connect() as conn:
-        trans = await conn.begin()
-
-        session_factory = async_sessionmaker(
-            bind=conn,
-            expire_on_commit=False,
-            join_transaction_mode="create_savepoint",
-        )
-
-        yield session_factory
-
-        await trans.rollback()
+from src.backend.repositories.monitor import MonitorRepository  # noqa: E402
+from src.backend.repositories.rule import RuleRepository  # noqa: E402
+from src.backend.schemas.monitor import MonitorResponse  # noqa: E402
+from src.backend.schemas.rule import RuleCreate  # noqa: E402
+from src.common.db.models import Monitor, User  # noqa: E402
+from src.common.enums import ProviderType, RuleType  # noqa: E402
 
 
 def to_dict(obj: Any) -> dict[str, Any]:
@@ -151,6 +108,56 @@ async def test_create_monitor(db_session: async_sessionmaker[AsyncSession]) -> N
     assert to_dict(monitor) == to_dict(real_monitor)
 
 
+async def test_get_pending(
+    db_session: async_sessionmaker[AsyncSession],
+) -> None:
+    async with db_session() as session:
+        user = User(max_id=123)
+        session.add(user)
+        await session.flush()
+
+        monitor_repository = MonitorRepository(session)
+        now = datetime.now(timezone.utc)
+        pending = await monitor_repository.create(
+            user.id,
+            ProviderType.GENERIC_HTML,
+            "https://example.com/pending",
+            interval_seconds=600,
+            enabled=True,
+        )
+        disabled = await monitor_repository.create(
+            user.id,
+            ProviderType.GENERIC_HTML,
+            "https://example.com/disabled",
+            interval_seconds=600,
+            enabled=False,
+        )
+        future = await monitor_repository.create(
+            user.id,
+            ProviderType.GENERIC_HTML,
+            "https://example.com/future",
+            interval_seconds=600,
+            enabled=True,
+        )
+
+        await monitor_repository.update(
+            pending.id,
+            new_next_check_at=now - timedelta(minutes=1),
+        )
+        await monitor_repository.update(
+            disabled.id,
+            new_next_check_at=now - timedelta(minutes=1),
+        )
+        await monitor_repository.update(
+            future.id,
+            new_next_check_at=now + timedelta(minutes=1),
+        )
+
+        monitors = await monitor_repository.get_pending()
+
+        assert [monitor.id for monitor in monitors] == [pending.id]
+
+
 async def test_get_with_rules_returns_serializable_monitor(
     db_session: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -177,3 +184,97 @@ async def test_get_with_rules_returns_serializable_monitor(
     response = MonitorResponse.model_validate(monitor_with_rules)
     assert len(response.rules) == 1
     assert response.rules[0].condition == {"type": "changed", "config": {}}
+
+
+async def test_update_monitor(
+    db_session: async_sessionmaker[AsyncSession],
+) -> None:
+    async with db_session() as session:
+        user = User(max_id=123)
+        session.add(user)
+        await session.flush()
+
+        monitor_repository = MonitorRepository(session)
+        monitor = await monitor_repository.create(
+            user.id,
+            ProviderType.GENERIC_HTML,
+            "https://example.com",
+            interval_seconds=600,
+        )
+
+        next_check_at = datetime(2026, 1, 1, 12, 0, 0)
+        updated = await monitor_repository.update(
+            monitor.id,
+            new_name="Updated monitor",
+            new_provider=ProviderType.GENERIC_HTML,
+            new_source_url="https://example.org/feed",
+            new_config={"class": "updated"},
+            new_interval_seconds=300,
+            new_enabled=False,
+            new_next_check_at=next_check_at,
+            new_last_check_at=next_check_at,
+        )
+
+        assert updated is not None
+        assert updated.name == "Updated monitor"
+        assert updated.provider == ProviderType.GENERIC_HTML
+        assert updated.source_url == "https://example.org/feed"
+        assert updated.config == {"class": "updated"}
+        assert updated.interval_seconds == 300
+        assert updated.enabled is False
+        assert updated.next_check_at == next_check_at
+        assert updated.last_check_at == next_check_at
+
+
+async def test_update_monitor_without_values_returns_monitor(
+    db_session: async_sessionmaker[AsyncSession],
+) -> None:
+    async with db_session() as session:
+        user = User(max_id=123)
+        session.add(user)
+        await session.flush()
+
+        monitor_repository = MonitorRepository(session)
+        monitor = await monitor_repository.create(
+            user.id,
+            ProviderType.GENERIC_HTML,
+            "https://example.com",
+            interval_seconds=600,
+        )
+
+        unchanged = await monitor_repository.update(monitor.id)
+
+        assert unchanged is not None
+        assert unchanged.id == monitor.id
+        assert await monitor_repository.update(999999) is None
+
+
+async def test_delete_monitor(
+    db_session: async_sessionmaker[AsyncSession],
+) -> None:
+    async with db_session() as session:
+        owner = User(max_id=123)
+        other_user = User(max_id=456)
+        session.add_all([owner, other_user])
+        await session.flush()
+
+        monitor_repository = MonitorRepository(session)
+        monitor = await monitor_repository.create(
+            owner.id,
+            ProviderType.GENERIC_HTML,
+            "https://example.com",
+            interval_seconds=600,
+        )
+
+        assert await monitor_repository.delete(other_user.id, monitor.id) is None
+        assert await session.get(Monitor, monitor.id) is not None
+
+        deleted = await monitor_repository.delete(owner.id, monitor.id)
+
+        assert deleted is not None
+        assert deleted.id == monitor.id
+        remaining = await session.execute(
+            select(Monitor).where(Monitor.id == monitor.id)
+        )
+        assert remaining.scalar_one_or_none() is None
+        assert await monitor_repository.delete(owner.id, monitor.id) is None

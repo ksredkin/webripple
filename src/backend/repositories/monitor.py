@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -111,4 +111,12 @@ class MonitorRepository:
         )
         result = await self.session.execute(stmt)
         await self.session.flush()
+        return result.scalar_one_or_none()
+
+    async def delete(self, user_id: int, monitor_id: int) -> Monitor | None:
+        result = await self.session.execute(
+            delete(Monitor)
+            .where(Monitor.id == monitor_id, Monitor.user_id == user_id)
+            .returning(Monitor)
+        )
         return result.scalar_one_or_none()

@@ -20,7 +20,7 @@ async def get_monitors(
     return await monitor_service.get_user_monitors(current_user.id)
 
 
-@monitor_router.post("/", response_model=MonitorResponse)
+@monitor_router.post("/", response_model=MonitorResponse, status_code=201)
 async def create_monitor(
     monitor: MonitorCreate,
     current_user: User = Depends(get_current_user),
@@ -28,3 +28,15 @@ async def create_monitor(
 ) -> Monitor:
     logger.info(f"Пользователь {current_user.id} создал новый монитор")
     return await monitor_service.create(current_user.id, monitor)
+
+
+@monitor_router.delete("/{monitor_id}", response_model=MonitorResponse)
+async def delete_monitor(
+    monitor_id: int,
+    current_user: User = Depends(get_current_user),
+    monitor_service: MonitorService = Depends(get_monitor_service),
+) -> Monitor:
+    logger.info(
+        f"Пользователь {current_user.id} начал удаление монитора с id {monitor_id}"
+    )
+    return await monitor_service.delete(current_user.id, monitor_id)

@@ -2,9 +2,11 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from src.backend.repositories.monitor import NOT_SET
 from src.backend.schemas.monitor import MonitorCreate
 from src.backend.schemas.rule import RuleCreate
 from src.backend.services.monitor import MonitorService
+from src.common.core.exceptions import MonitorNotFoundError
 from src.common.db.models import Monitor, User
 from src.common.enums import RuleType
 
@@ -97,3 +99,70 @@ async def test_create(
         monitor_create.enabled,
         monitor_create.config,
     )
+
+
+async def test_get_pending(
+    monitor_service: MonitorService,
+    mock_monitor_repository: AsyncMock,
+    monitor: Monitor,
+) -> None:
+    mock_monitor_repository.get_pending.return_value = [monitor]
+
+    result = await monitor_service.get_pending()
+
+    assert result == [monitor]
+    mock_monitor_repository.get_pending.assert_awaited_once_with()
+
+
+async def test_update(
+    monitor_service: MonitorService,
+    mock_monitor_repository: AsyncMock,
+    monitor: Monitor,
+) -> None:
+    mock_monitor_repository.update.return_value = monitor
+
+    result = await monitor_service.update(
+        monitor.id,
+        new_name="Updated name",
+        new_enabled=False,
+    )
+
+    assert result is monitor
+    mock_monitor_repository.update.assert_awaited_once_with(
+        monitor_id=monitor.id,
+        new_name="Updated name",
+        new_provider=NOT_SET,
+        new_source_url=NOT_SET,
+        new_config=NOT_SET,
+        new_interval_seconds=NOT_SET,
+        new_enabled=False,
+        new_next_check_at=NOT_SET,
+        new_last_check_at=NOT_SET,
+    )
+
+
+async def test_delete_existing(
+    monitor_service: MonitorService,
+    mock_monitor_repository: AsyncMock,
+    monitor: Monitor,
+    user: User,
+) -> None:
+    mock_monitor_repository.delete.return_value = monitor
+
+    result = await monitor_service.delete(user.id, monitor.id)
+
+    assert result is monitor
+    mock_monitor_repository.delete.assert_awaited_once_with(user.id, monitor.id)
+
+
+async def test_delete_not_existing(
+    monitor_service: MonitorService,
+    mock_monitor_repository: AsyncMock,
+    user: User,
+) -> None:
+    mock_monitor_repository.delete.return_value = None
+
+    with pytest.raises(MonitorNotFoundError, match="Монитор не найден"):
+        await monitor_service.delete(user.id, 999)
+
+    mock_monitor_repository.delete.assert_awaited_once_with(user.id, 999)

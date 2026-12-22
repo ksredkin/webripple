@@ -5,24 +5,25 @@ from dotenv import load_dotenv
 env_path = Path(__file__).resolve().parent.parent / ".env"
 load_dotenv(dotenv_path=env_path)
 
-import os
+import os  # noqa: E402
 
 os.environ["DB_PORT"] = "5432"
 
-from datetime import datetime
-from unittest.mock import AsyncMock
+from datetime import datetime  # noqa: E402
+from unittest.mock import AsyncMock  # noqa: E402
 
-import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
+import pytest  # noqa: E402
+from fastapi import FastAPI  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
 
-from src.backend.__main__ import create_app
-from src.backend.dependencies.auth import get_current_user
-from src.backend.dependencies.service import get_monitor_service
-from src.backend.schemas.monitor import MonitorCreate
-from src.backend.schemas.rule import RuleCreate
-from src.common.db.models import Monitor, MonitorRule, User
-from src.common.enums import RuleType
+from src.backend.__main__ import create_app  # noqa: E402
+from src.backend.dependencies.auth import get_current_user  # noqa: E402
+from src.backend.dependencies.service import get_monitor_service  # noqa: E402
+from src.backend.schemas.monitor import MonitorCreate  # noqa: E402
+from src.backend.schemas.rule import RuleCreate  # noqa: E402
+from src.common.core.exceptions import MonitorNotFoundError  # noqa: E402
+from src.common.db.models import Monitor, MonitorRule, User  # noqa: E402
+from src.common.enums import RuleType  # noqa: E402
 
 
 @pytest.fixture
@@ -58,14 +59,14 @@ def monitor_create(monitor: Monitor) -> MonitorCreate:
 
 
 @pytest.fixture
-def mock_user_service() -> AsyncMock:
+def mock_monitor_service() -> AsyncMock:
     return AsyncMock()
 
 
 @pytest.fixture
-def app(mock_user_service: AsyncMock) -> FastAPI:
+def app(mock_monitor_service: AsyncMock) -> FastAPI:
     application = create_app()
-    application.dependency_overrides[get_monitor_service] = lambda: mock_user_service
+    application.dependency_overrides[get_monitor_service] = lambda: mock_monitor_service
     return application
 
 
@@ -81,24 +82,27 @@ def unauth_client(app: FastAPI) -> TestClient:
 
 
 def test_get_monitors_empty(
-    test_client: TestClient, user: User, mock_user_service: AsyncMock
+    test_client: TestClient, user: User, mock_monitor_service: AsyncMock
 ) -> None:
-    mock_user_service.get_user_monitors.return_value = []
+    mock_monitor_service.get_user_monitors.return_value = []
 
     response = test_client.get("/monitors/")
 
     assert response.status_code == 200
     assert response.json() == []
-    mock_user_service.get_user_monitors.assert_awaited_once_with(user.id)
+    mock_monitor_service.get_user_monitors.assert_awaited_once_with(user.id)
 
 
 def test_get_monitors_returns_list(
-    test_client: TestClient, user: User, mock_user_service: AsyncMock, monitor: Monitor
+    test_client: TestClient,
+    user: User,
+    mock_monitor_service: AsyncMock,
+    monitor: Monitor,
 ) -> None:
     created_at = datetime(2026, 1, 1, 12, 0, 0)
 
     monitor.created_at = created_at
-    mock_user_service.get_user_monitors.return_value = [monitor]
+    mock_monitor_service.get_user_monitors.return_value = [monitor]
 
     response = test_client.get("/monitors/")
     assert response.status_code == 200
@@ -115,29 +119,29 @@ def test_get_monitors_returns_list(
             "rules": [],
         }
     ]
-    mock_user_service.get_user_monitors.assert_awaited_once_with(user.id)
+    mock_monitor_service.get_user_monitors.assert_awaited_once_with(user.id)
 
 
 def test_get_monitors_unauthorized(
-    unauth_client: TestClient, mock_user_service: AsyncMock
+    unauth_client: TestClient, mock_monitor_service: AsyncMock
 ) -> None:
     response = unauth_client.get("/monitors/")
     assert response.status_code == 401
-    mock_user_service.get_user_monitors.assert_not_awaited()
+    mock_monitor_service.get_user_monitors.assert_not_awaited()
 
 
 def test_create_monitor_unauthorized(
-    unauth_client: TestClient, mock_user_service: AsyncMock
+    unauth_client: TestClient, mock_monitor_service: AsyncMock
 ) -> None:
     response = unauth_client.post("/monitors/")
     assert response.status_code == 401
-    mock_user_service.create.assert_not_awaited()
+    mock_monitor_service.create.assert_not_awaited()
 
 
 def test_create_monitor_returns_monitor(
     test_client: TestClient,
     user: User,
-    mock_user_service: AsyncMock,
+    mock_monitor_service: AsyncMock,
     monitor: Monitor,
     monitor_create: MonitorCreate,
 ) -> None:
@@ -153,7 +157,7 @@ def test_create_monitor_returns_monitor(
             created_at=created_at,
         )
     ]
-    mock_user_service.create.return_value = monitor
+    mock_monitor_service.create.return_value = monitor
 
     response = test_client.post(
         "/monitors/",
@@ -167,7 +171,7 @@ def test_create_monitor_returns_monitor(
             "rules": [{"type": "changed"}],
         },
     )
-    assert response.status_code == 200
+    assert response.status_code == 201
     assert response.json() == {
         "id": monitor.id,
         "name": monitor.name,
@@ -188,4 +192,71 @@ def test_create_monitor_returns_monitor(
         ],
     }
 
-    mock_user_service.create.assert_awaited_once_with(user.id, monitor_create)
+    mock_monitor_service.create.assert_awaited_once_with(user.id, monitor_create)
+
+
+def test_delete_monitor(
+    test_client: TestClient,
+    user: User,
+    mock_monitor_service: AsyncMock,
+    monitor: Monitor,
+) -> None:
+    created_at = datetime(2026, 1, 1, 12, 0, 0)
+
+    monitor.created_at = created_at
+    monitor.rules = [
+        MonitorRule(
+            id=1,
+            enabled=True,
+            condition={"type": "changed"},
+            cooldown_seconds=300,
+            created_at=created_at,
+        )
+    ]
+
+    mock_monitor_service.delete.return_value = monitor
+
+    response = test_client.delete("/monitors/1")
+    assert response.status_code == 200
+    mock_monitor_service.delete.assert_called_once_with(user.id, 1)
+    assert response.json() == {
+        "id": monitor.id,
+        "name": monitor.name,
+        "provider": monitor.provider,
+        "source_url": monitor.source_url,
+        "config": monitor.config,
+        "interval_seconds": monitor.interval_seconds,
+        "enabled": monitor.enabled,
+        "created_at": "2026-01-01T12:00:00",
+        "rules": [
+            {
+                "id": 1,
+                "enabled": True,
+                "condition": {"type": "changed"},
+                "cooldown_seconds": 300,
+                "created_at": "2026-01-01T12:00:00",
+            }
+        ],
+    }
+
+
+def test_delete_monitor_not_found(
+    test_client: TestClient,
+    mock_monitor_service: AsyncMock,
+    user: User,
+) -> None:
+    mock_monitor_service.delete.side_effect = MonitorNotFoundError("Монитор не найден.")
+
+    response = test_client.delete("/monitors/1")
+    assert response.status_code == 404
+    mock_monitor_service.delete.assert_called_once_with(user.id, 1)
+    assert response.json() == {"error": "Монитор не найден."}
+
+
+def test_delete_monitor_unauthorized(
+    unauth_client: TestClient,
+    mock_monitor_service: AsyncMock,
+) -> None:
+    response = unauth_client.delete("/monitors/1")
+    assert response.status_code == 401
+    mock_monitor_service.delete.assert_not_awaited()

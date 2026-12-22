@@ -4,6 +4,7 @@ from typing import Any
 from src.backend.repositories.monitor import NOT_SET, MonitorRepository
 from src.backend.repositories.rule import RuleRepository
 from src.backend.schemas.monitor import MonitorCreate
+from src.common.core.exceptions import MonitorNotFoundError
 from src.common.db.models import Monitor
 from src.common.enums import ProviderType
 
@@ -59,3 +60,11 @@ class MonitorService:
             new_next_check_at=new_next_check_at,
             new_last_check_at=new_last_check_at,
         )
+
+    async def delete(self, user_id: int, monitor_id: int) -> Monitor:
+        monitor = await self.monitor_repository.delete(user_id, monitor_id)
+
+        if not monitor:
+            raise MonitorNotFoundError("Монитор не найден.")
+
+        return monitor
