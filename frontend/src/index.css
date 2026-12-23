@@ -10,8 +10,10 @@
   --spacerseparator: #242A38;
   --spacerseparator-hover: #31394C;
   --surface: rgb(27, 31, 40);
+  --surface-elevated: rgb(38, 43, 55);
   --input-background: rgb(22, 24, 35);
   --danger-surface: rgb(185, 28, 28);
+  --danger-surface-hover: rgb(240, 38, 38);
 
   --button-radius: 14px;
   --surface-radius: 16px;
@@ -138,8 +140,6 @@ button:active {
 
 .circle-button {
   border-radius: 999px;
-  align-items: center;
-  justify-content: center;
   padding: 10px;
 }
 
@@ -206,6 +206,10 @@ button:active {
   gap: 20px;
 }
 
+.rule-chevron {
+  margin-left: auto;
+}
+
 .primary-button {
   background-color: var(--accent);
   flex: 1;
@@ -269,4 +273,34 @@ button:active {
   background-color: var(--danger-surface);
   font-size: 14px;
   padding: 16px 16px;
+}
+
+.editable-text {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex: 1;
+  min-width: 0;
+}
+
+.flex {
+  display: flex;
+  flex: 1;
+}
+
+.editable-text > .circle-button {
+  order: 1;
+}
+
+.editable-text-button-input {
+  background-color: var(--surface-elevated);
+}
+
+.card-input.red {
+  border: 2px solid var(--danger-surface);
+}
+
+.card-input.red:focus,
+.card-input.red:hover {
+  border: 2px solid var(--danger-surface-hover);
 }

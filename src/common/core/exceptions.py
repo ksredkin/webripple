@@ -7,4 +7,8 @@ class MonitorError(WebRippleError):
 
 
 class MonitorNotFoundError(MonitorError):
+    status_code = 404
+
+
+class RuleNotFoundError(MonitorError):
     status_code: int = 404

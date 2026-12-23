@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from src.backend.exception_handlers import handle_webripple_error
 from src.backend.routers.monitor import monitor_router
+from src.backend.routers.rule import rule_router
 from src.common.core.exceptions import WebRippleError
 from src.common.core.settings import settings
 
@@ -17,6 +18,7 @@ def create_app() -> FastAPI:
     app = FastAPI(debug=True)
     app.add_exception_handler(WebRippleError, handle_webripple_error)
     app.include_router(monitor_router)
+    app.include_router(rule_router)
     return app
 
 

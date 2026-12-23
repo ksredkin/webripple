@@ -81,9 +81,18 @@ function App() {
     setIsConfirmationMenuOpen(true)
   }
 
+  const confirmLeaveMonitor = () => {
+    setConfirmationMenuTitle("Есть несохранённые изменения")
+    setConfirmationMenuDescription("Вы уверены, что хотите выйти без сохранения?")
+    setConfirmationMenuConfirmText("Выйти без сохранения")
+    setConfirmationMenuConfirmButtonType("danger")
+    setOnConfirmationMenuConfirm(() => () => setActivePanel(1))
+    setIsConfirmationMenuOpen(true)
+  }
+
   useEffect(() => {
     syncMonitors()
-    const interval = setInterval(syncMonitors, 1000)
+    const interval = setInterval(() => {syncMonitors()}, 1000)
 
     return clearInterval(interval)
   }, [])
@@ -92,8 +101,8 @@ function App() {
     <div className="background">
       {activePanel == 1 && <Header />}
       {activePanel == 1 && <MonitorsPanel setActivePanel={setActivePanel} monitors={monitors} setCurrentMonitor={setCurrentMonitor} />}
-      {activePanel == 3 && <MonitorCreatePanel setActivePanel={setActivePanel} initData={initData} syncMonitors={syncMonitors} />}
-      {activePanel == 4 && <MonitorPanel monitors={monitors} currentMonitor={currentMonitor} setActivePanel={setActivePanel} onDeleteMonitor={confirmDeleteMonitor} />}
+      {activePanel == 3 && <MonitorCreatePanel setActivePanel={setActivePanel} initData={initData} syncMonitors={syncMonitors} onBackWithUnsavedChanges={confirmLeaveMonitor} />}
+      {activePanel == 4 && <MonitorPanel syncMonitors={syncMonitors} initData={initData} monitors={monitors} currentMonitor={currentMonitor} setActivePanel={setActivePanel} onDeleteMonitor={confirmDeleteMonitor} onBackWithUnsavedChanges={confirmLeaveMonitor} />}
       {[1, 2].includes(activePanel) && <BottomNavigation activePanel={activePanel} setActivePanel={setActivePanel} />}
       <ConfirmationMenu
         isOpen={isConfirmationMenuOpen}

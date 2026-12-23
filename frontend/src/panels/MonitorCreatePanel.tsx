@@ -1,4 +1,4 @@
-import { ChevronLeft, Link, Menu, FileDiff, Clock } from "lucide-react"
+import { ChevronLeft, Link, Menu, FileDiff, Clock, Tag } from "lucide-react"
 import { useState } from "react"
 import { API_HOST, API_PORT } from "../constants"
 
@@ -7,18 +7,38 @@ const INTERVALS = [
   { label: "15 мин", value: 900 },
   { label: "30 мин", value: 1800 },
   { label: "1 час", value: 3600 },
+  { label: "2 часа", value: 7200 },
+  { label: "3 часа", value: 10800 },
   { label: "6 часов", value: 21600 },
+  { label: "12 часов", value: 43200 },
   { label: "1 день", value: 86400 },
   { label: "1 неделя", value: 604800 },
 ]
 
-const MonitorCreatePanel = ({setActivePanel, initData, syncMonitors}: {setActivePanel: React.Dispatch<React.SetStateAction<number>>, initData: string, syncMonitors: () => Promise<void>}) => {
+const MonitorCreatePanel = ({setActivePanel, initData, syncMonitors, onBackWithUnsavedChanges}: {setActivePanel: React.Dispatch<React.SetStateAction<number>>, initData: string, syncMonitors: () => Promise<void>, onBackWithUnsavedChanges: () => void}) => {
     const [sourceUrl, setSourceUrl] = useState("")
+    const [name, setName] = useState("")
     const [activeRuleType, setActiveRuleType] = useState("changed")
     const [checkInterval, setCheckInterval] = useState(300)
+    const [hasAttemptedCreate, setHasAttemptedCreate] = useState(false)
+
+    const hasSourceUrl = sourceUrl.trim() !== ""
+    const hasUnsavedChanges = name !== ""
+        || sourceUrl !== ""
+        || activeRuleType !== "changed"
+        || checkInterval !== 300
+
+    const handleBack = () => {
+        if (hasUnsavedChanges) {
+            onBackWithUnsavedChanges()
+            return
+        }
+
+        setActivePanel(1)
+    }
 
     const createMonitor = async () => {
-        const payload = {"provider": "generic_html", "source_url": sourceUrl, "interval_seconds": checkInterval, "rules": [{"type": activeRuleType}]}
+        const payload = {"name": name ? name : null, "provider": "generic_html", "source_url": sourceUrl, "interval_seconds": checkInterval, "rules": [{"type": activeRuleType}]}
 
         const response = await fetch(
             `http://${API_HOST}:${API_PORT}/monitors/`,
@@ -40,14 +60,27 @@ const MonitorCreatePanel = ({setActivePanel, initData, syncMonitors}: {setActive
         setActivePanel(1)
     }
 
+    const handleCreate = () => {
+        setHasAttemptedCreate(true)
+        if (!hasSourceUrl) {
+            return
+        }
+
+        void createMonitor()
+    }
+
     return <div className="panel">
         <div className="panel-header">
-            <button className="circle-button" onClick={() => setActivePanel(1)}><ChevronLeft className="circle-button-icon" /></button>
+            <button className="circle-button" onClick={handleBack}><ChevronLeft className="circle-button-icon" /></button>
             <h2>Создание монитора</h2>
         </div>
         <div className="card">
+            <h3 className="card-header"><Tag className="icon" />Имя монитора (необязательно)</h3>
+            <input className="card-input" placeholder='Например, "Результаты олимпиад"' value={name} onChange={((e) => {setName(e.target.value)})}></input>
+        </div>
+        <div className="card">
             <h3 className="card-header"><Link className="icon" />Ссылка на сайт</h3>
-            <input className="card-input" placeholder="https://example.com" value={sourceUrl} onChange={((e) => {setSourceUrl(e.target.value)})}></input>
+            <input className={`card-input ${hasAttemptedCreate && !hasSourceUrl ? "red" : ""}`} placeholder="https://example.com" value={sourceUrl} onChange={((e) => {setSourceUrl(e.target.value)})}></input>
         </div>
         <div className="card">
             <h3 className="card-header"><Menu className="icon" />Что проверять?</h3>
@@ -60,7 +93,7 @@ const MonitorCreatePanel = ({setActivePanel, initData, syncMonitors}: {setActive
             </div>
         </div>
         <div className="panel-bottom">
-            <button className={`${(sourceUrl.includes("https://") && sourceUrl.includes(".")) ? "primary-button": "primary-button-disabled"}`} onClick={() => {if ((sourceUrl.includes("https://") && sourceUrl.includes("."))) {createMonitor()}}}>Создать монитор</button>
+            <button className="primary-button" onClick={handleCreate}>Создать монитор</button>
         </div>
     </div>
 }
