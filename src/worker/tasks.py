@@ -73,10 +73,10 @@ async def process_monitors() -> None:
                 )
                 continue
             finally:
-                await monitor_service.update(
+                await monitor_service.update_check_times(
                     monitor.id,
-                    new_last_check_at=now,
-                    new_next_check_at=now + timedelta(seconds=monitor.interval_seconds),
+                    next_check_at=now + timedelta(seconds=monitor.interval_seconds),
+                    last_check_at=now,
                 )
 
             if not last_observation or not monitor.rules:

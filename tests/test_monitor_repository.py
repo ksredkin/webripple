@@ -213,6 +213,7 @@ async def test_update_monitor(
             new_enabled=False,
             new_next_check_at=next_check_at,
             new_last_check_at=next_check_at,
+            user_id=user.id,
         )
 
         assert updated is not None
@@ -224,6 +225,16 @@ async def test_update_monitor(
         assert updated.enabled is False
         assert updated.next_check_at == next_check_at
         assert updated.last_check_at == next_check_at
+        assert (
+            await monitor_repository.update(
+                monitor.id,
+                new_name="Unauthorized update",
+                user_id=999,
+            )
+            is None
+        )
+        unchanged = await monitor_repository.get_with_rules(monitor.id)
+        assert unchanged.name == "Updated monitor"
 
 
 async def test_update_monitor_without_values_returns_monitor(

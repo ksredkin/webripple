@@ -1,9 +1,9 @@
+from datetime import datetime
 from unittest.mock import AsyncMock
 
 import pytest
 
-from src.backend.repositories.monitor import NOT_SET
-from src.backend.schemas.monitor import MonitorCreate
+from src.backend.schemas.monitor import MonitorCreate, MonitorUpdate
 from src.backend.schemas.rule import RuleCreate
 from src.backend.services.monitor import MonitorService
 from src.common.core.exceptions import MonitorNotFoundError
@@ -118,26 +118,60 @@ async def test_update(
     monitor_service: MonitorService,
     mock_monitor_repository: AsyncMock,
     monitor: Monitor,
+    user: User,
 ) -> None:
     mock_monitor_repository.update.return_value = monitor
+    mock_monitor_repository.get_with_rules.return_value = monitor
+    updates = MonitorUpdate(name="Updated name", enabled=False)
 
-    result = await monitor_service.update(
-        monitor.id,
+    result = await monitor_service.update(user.id, monitor.id, updates)
+
+    assert result is monitor
+    mock_monitor_repository.update.assert_awaited_once_with(
+        monitor_id=monitor.id,
+        user_id=user.id,
         new_name="Updated name",
         new_enabled=False,
+    )
+    mock_monitor_repository.get_with_rules.assert_awaited_once_with(monitor.id)
+
+
+async def test_update_not_existing_monitor(
+    monitor_service: MonitorService,
+    mock_monitor_repository: AsyncMock,
+    user: User,
+) -> None:
+    mock_monitor_repository.update.return_value = None
+
+    with pytest.raises(MonitorNotFoundError, match="Монитор не найден"):
+        await monitor_service.update(user.id, 999, MonitorUpdate(enabled=False))
+
+    mock_monitor_repository.update.assert_awaited_once_with(
+        monitor_id=999,
+        user_id=user.id,
+        new_enabled=False,
+    )
+    mock_monitor_repository.get_with_rules.assert_not_awaited()
+
+
+async def test_update_check_times(
+    monitor_service: MonitorService,
+    mock_monitor_repository: AsyncMock,
+    monitor: Monitor,
+) -> None:
+    next_check_at = datetime(2026, 1, 1, 12, 0, 0)
+    last_check_at = datetime(2026, 1, 1, 11, 50, 0)
+    mock_monitor_repository.update.return_value = monitor
+
+    result = await monitor_service.update_check_times(
+        monitor.id, next_check_at, last_check_at
     )
 
     assert result is monitor
     mock_monitor_repository.update.assert_awaited_once_with(
         monitor_id=monitor.id,
-        new_name="Updated name",
-        new_provider=NOT_SET,
-        new_source_url=NOT_SET,
-        new_config=NOT_SET,
-        new_interval_seconds=NOT_SET,
-        new_enabled=False,
-        new_next_check_at=NOT_SET,
-        new_last_check_at=NOT_SET,
+        new_next_check_at=next_check_at,
+        new_last_check_at=last_check_at,
     )
 
 

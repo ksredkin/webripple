@@ -1,12 +1,10 @@
 from datetime import datetime
-from typing import Any
 
-from src.backend.repositories.monitor import NOT_SET, MonitorRepository
+from src.backend.repositories.monitor import MonitorRepository
 from src.backend.repositories.rule import RuleRepository
-from src.backend.schemas.monitor import MonitorCreate
+from src.backend.schemas.monitor import MonitorCreate, MonitorUpdate
 from src.common.core.exceptions import MonitorNotFoundError
 from src.common.db.models import Monitor
-from src.common.enums import ProviderType
 from src.common.utils.logger import Logger
 
 logger = Logger(__name__)
@@ -42,26 +40,34 @@ class MonitorService:
 
     async def update(
         self,
+        user_id: int,
         monitor_id: int,
-        new_name: str | object | None = NOT_SET,
-        new_provider: ProviderType | object = NOT_SET,
-        new_source_url: str | object = NOT_SET,
-        new_config: dict[str, Any] | object = NOT_SET,
-        new_interval_seconds: int | object = NOT_SET,
-        new_enabled: bool | object = NOT_SET,
-        new_next_check_at: datetime | object | None = NOT_SET,
-        new_last_check_at: datetime | object | None = NOT_SET,
+        monitor: MonitorUpdate,
+    ) -> Monitor:
+        updated_monitor = await self.monitor_repository.update(
+            monitor_id=monitor_id,
+            user_id=user_id,
+            **{
+                f"new_{field}": value
+                for field, value in monitor.model_dump(exclude_unset=True).items()
+            },
+        )
+        if not updated_monitor:
+            logger.info(f"Монитор с id {monitor_id} пользователя {user_id} не найден")
+            raise MonitorNotFoundError("Монитор не найден.")
+
+        return await self.monitor_repository.get_with_rules(monitor_id)
+
+    async def update_check_times(
+        self,
+        monitor_id: int,
+        next_check_at: datetime,
+        last_check_at: datetime,
     ) -> Monitor | None:
         return await self.monitor_repository.update(
             monitor_id=monitor_id,
-            new_name=new_name,
-            new_provider=new_provider,
-            new_source_url=new_source_url,
-            new_config=new_config,
-            new_interval_seconds=new_interval_seconds,
-            new_enabled=new_enabled,
-            new_next_check_at=new_next_check_at,
-            new_last_check_at=new_last_check_at,
+            new_next_check_at=next_check_at,
+            new_last_check_at=last_check_at,
         )
 
     async def delete(self, user_id: int, monitor_id: int) -> Monitor:

@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 
 from src.backend.dependencies.auth import get_current_user
 from src.backend.dependencies.service import get_monitor_service
-from src.backend.schemas.monitor import MonitorCreate, MonitorResponse
+from src.backend.schemas.monitor import MonitorCreate, MonitorResponse, MonitorUpdate
 from src.backend.services.monitor import MonitorService
 from src.common.db.models import Monitor, User
 from src.common.utils.logger import Logger
@@ -40,3 +40,16 @@ async def delete_monitor(
         f"Пользователь {current_user.id} начал удаление монитора с id {monitor_id}"
     )
     return await monitor_service.delete(current_user.id, monitor_id)
+
+
+@monitor_router.put("/{monitor_id}", response_model=MonitorResponse)
+async def update_monitor(
+    monitor_id: int,
+    monitor: MonitorUpdate,
+    current_user: User = Depends(get_current_user),
+    monitor_service: MonitorService = Depends(get_monitor_service),
+) -> Monitor:
+    logger.info(
+        f"Пользователь {current_user.id} начал обновление монитора с id {monitor_id}"
+    )
+    return await monitor_service.update(current_user.id, monitor_id, monitor)

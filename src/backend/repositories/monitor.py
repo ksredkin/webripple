@@ -77,8 +77,13 @@ class MonitorRepository:
         new_enabled: bool | object = NOT_SET,
         new_next_check_at: datetime | None | object = NOT_SET,
         new_last_check_at: datetime | None | object = NOT_SET,
+        user_id: int | None = None,
     ) -> Monitor | None:
         values: dict[str, Any] = {}
+        conditions = [Monitor.id == monitor_id]
+
+        if user_id is not None:
+            conditions.append(Monitor.user_id == user_id)
 
         if new_name is not NOT_SET:
             values["name"] = new_name
@@ -98,17 +103,10 @@ class MonitorRepository:
             values["last_check_at"] = new_last_check_at
 
         if not values:
-            result = await self.session.execute(
-                select(Monitor).where(Monitor.id == monitor_id)
-            )
+            result = await self.session.execute(select(Monitor).where(*conditions))
             return result.scalar_one_or_none()
 
-        stmt = (
-            update(Monitor)
-            .where(Monitor.id == monitor_id)
-            .values(**values)
-            .returning(Monitor)
-        )
+        stmt = update(Monitor).where(*conditions).values(**values).returning(Monitor)
         result = await self.session.execute(stmt)
         await self.session.flush()
         return result.scalar_one_or_none()

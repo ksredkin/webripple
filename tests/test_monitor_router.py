@@ -19,7 +19,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from src.backend.__main__ import create_app  # noqa: E402
 from src.backend.dependencies.auth import get_current_user  # noqa: E402
 from src.backend.dependencies.service import get_monitor_service  # noqa: E402
-from src.backend.schemas.monitor import MonitorCreate  # noqa: E402
+from src.backend.schemas.monitor import MonitorCreate, MonitorUpdate  # noqa: E402
 from src.backend.schemas.rule import RuleCreate  # noqa: E402
 from src.common.core.exceptions import MonitorNotFoundError  # noqa: E402
 from src.common.db.models import Monitor, MonitorRule, User  # noqa: E402
@@ -260,3 +260,68 @@ def test_delete_monitor_unauthorized(
     response = unauth_client.delete("/monitors/1")
     assert response.status_code == 401
     mock_monitor_service.delete.assert_not_awaited()
+
+
+def test_update_monitor(
+    test_client: TestClient,
+    user: User,
+    mock_monitor_service: AsyncMock,
+    monitor: Monitor,
+) -> None:
+    monitor.created_at = datetime(2026, 1, 1, 12, 0, 0)
+    monitor.enabled = False
+    mock_monitor_service.update.return_value = monitor
+    update = MonitorUpdate(enabled=False)
+
+    response = test_client.put("/monitors/1", json={"enabled": False})
+
+    assert response.status_code == 200
+    assert response.json()["id"] == monitor.id
+    assert response.json()["enabled"] is False
+    mock_monitor_service.update.assert_awaited_once_with(user.id, 1, update)
+
+
+def test_update_monitor_not_found(
+    test_client: TestClient,
+    mock_monitor_service: AsyncMock,
+    user: User,
+) -> None:
+    mock_monitor_service.update.side_effect = MonitorNotFoundError("Монитор не найден.")
+
+    response = test_client.put("/monitors/1", json={"enabled": False})
+
+    assert response.status_code == 404
+    assert response.json() == {"error": "Монитор не найден."}
+    mock_monitor_service.update.assert_awaited_once_with(
+        user.id, 1, MonitorUpdate(enabled=False)
+    )
+
+
+def test_update_monitor_unauthorized(
+    unauth_client: TestClient,
+    mock_monitor_service: AsyncMock,
+) -> None:
+    response = unauth_client.put("/monitors/1", json={"enabled": False})
+
+    assert response.status_code == 401
+    mock_monitor_service.update.assert_not_awaited()
+
+
+def test_update_monitor_rejects_invalid_interval(
+    test_client: TestClient,
+    mock_monitor_service: AsyncMock,
+) -> None:
+    response = test_client.put("/monitors/1", json={"interval_seconds": 299})
+
+    assert response.status_code == 422
+    mock_monitor_service.update.assert_not_awaited()
+
+
+def test_update_monitor_rejects_null_field(
+    test_client: TestClient,
+    mock_monitor_service: AsyncMock,
+) -> None:
+    response = test_client.put("/monitors/1", json={"enabled": None})
+
+    assert response.status_code == 422
+    mock_monitor_service.update.assert_not_awaited()
